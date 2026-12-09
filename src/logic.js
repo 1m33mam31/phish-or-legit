@@ -22,9 +22,9 @@ export const MODES = {
   },
   timed: {
     label: "Timed Mode",
-    desc: `${TIME_LIMIT} seconds per question across all 50 messages. Finish them all to win.`,
+    desc: `Sudden death. ${TIME_LIMIT} seconds per question, and one wrong answer or a timeout ends the run. Survive all 50 to win.`,
     size: 50,
-    time: "~10 min",
+    time: "up to ~10 min",
   },
   hunt: {
     label: "Red Flag Hunt",
@@ -252,6 +252,16 @@ export function getRank(score, total) {
 }
 
 
+// Timed Mode is sudden death (one mistake ends the run), so its ranks are based on how far you got.
+export function rankFor(mode, score, total) {
+  if (mode !== "timed") return getRank(score, total);
+  const pct = total ? score / total : 0;
+  if (pct >= 1) return { title: "Cyber Legend", emoji: "🛡️" };
+  if (pct >= 0.6) return { title: "Phish Hunter", emoji: "🎣" };
+  if (pct >= 0.3) return { title: "Scam Spotter", emoji: "🔍" };
+  return { title: "Easy Catch", emoji: "🐟" };
+}
+
 // ---------- badges ----------
 // Each badge has a test that runs after a round finishes.
 // "stats" are the running totals, "round" is the round that just ended.
@@ -284,9 +294,8 @@ export const BADGES = [
   {
     id: "clock",
     name: "Beat the clock",
-    hint: "Score 80% or more in Timed Mode",
-    earned: (stats, round) =>
-      round.mode === "timed" && round.score >= Math.ceil(round.total * 0.8),
+    hint: "Survive 25 questions in Timed Mode",
+    earned: (stats, round) => round.mode === "timed" && round.score >= 25,
   },
   {
     id: "hunt",
@@ -323,7 +332,8 @@ export function updateStats(stats, round) {
   return {
     rounds: (stats.rounds || 0) + 1,
     correct: (stats.correct || 0) + round.score,
-    answered: (stats.answered || 0) + round.total,
+    // a Timed run can end early, so count the questions actually answered
+    answered: (stats.answered || 0) + (round.answered ?? round.total),
     dailyDays,
   };
 }

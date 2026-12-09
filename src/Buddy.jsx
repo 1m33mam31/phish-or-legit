@@ -76,10 +76,12 @@ export function buddyOps(mood = "happy", equipped = {}) {
   return [...behind, ...BODY, ...faceOps(mood), ...front];
 }
 
-export function moodForScore(score, total) {
+export function moodForScore(score, total, mode) {
   const pct = total ? score / total : 0;
-  if (pct >= 0.8) return "cheer";
-  if (pct >= 0.4) return "happy";
+  // in sudden death a run ends at the first mistake, so the bar is lower
+  const [high, mid] = mode === "timed" ? [0.6, 0.3] : [0.8, 0.4];
+  if (pct >= high) return "cheer";
+  if (pct >= mid) return "happy";
   return "wince";
 }
 

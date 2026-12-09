@@ -165,12 +165,18 @@ describe("the spinning strip", () => {
 });
 
 describe("earning cases", () => {
-  it("gives 1 per round, 3 for Timed Mode, and 1 extra for a perfect score", () => {
+  it("gives 1 per round and 1 extra for a perfect score", () => {
     expect(casesForRound({ mode: "classic", score: 6, total: 10 })).toBe(1);
     expect(casesForRound({ mode: "classic", score: 10, total: 10 })).toBe(2);
-    expect(casesForRound({ mode: "timed", score: 30, total: 50 })).toBe(3);
-    expect(casesForRound({ mode: "timed", score: 50, total: 50 })).toBe(4);
     expect(casesForRound({ mode: "hunt", score: 5, total: 5 })).toBe(2);
+  });
+
+  it("pays Timed Mode by how many questions you survive", () => {
+    expect(casesForRound({ mode: "timed", score: 0, total: 50 })).toBe(1);
+    expect(casesForRound({ mode: "timed", score: 9, total: 50 })).toBe(1);
+    expect(casesForRound({ mode: "timed", score: 10, total: 50 })).toBe(2);
+    expect(casesForRound({ mode: "timed", score: 30, total: 50 })).toBe(4);
+    expect(casesForRound({ mode: "timed", score: 50, total: 50 })).toBe(7);
   });
 
   it("adds cases", () => {
@@ -278,6 +284,12 @@ describe("mascot", () => {
     const bare = buddyOps("happy").length;
     const dressed = buddyOps("happy", { hat: "hat-crown", face: "face-shades", back: "back-cape" }).length;
     expect(dressed).toBeGreaterThan(bare);
+  });
+
+  it("uses lower bars for the mood in Timed Mode", () => {
+    expect(moodForScore(30, 50, "timed")).toBe("cheer");
+    expect(moodForScore(15, 50, "timed")).toBe("happy");
+    expect(moodForScore(5, 50, "timed")).toBe("wince");
   });
 
   it("picks a mood from the score", () => {

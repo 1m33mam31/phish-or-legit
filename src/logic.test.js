@@ -16,6 +16,7 @@ import {
   emptyStats,
   updateStats,
   evaluateBadges,
+  rankFor,
 } from "./logic.js";
 
 // A list of dates starting at DAILY_START, as YYYY-MM-DD strings
@@ -194,9 +195,9 @@ describe("badges", () => {
     expect(ids).not.toContain("streak5");
   });
 
-  it("awards Beat the clock for 80% or more in Timed Mode", () => {
-    const good = round({ mode: "timed", score: 40, total: 50 });
-    const bad = round({ mode: "timed", score: 39, total: 50 });
+  it("awards Beat the clock for surviving 25 questions in Timed Mode", () => {
+    const good = round({ mode: "timed", score: 25, total: 50 });
+    const bad = round({ mode: "timed", score: 24, total: 50 });
     expect(evaluateBadges(updateStats(emptyStats(), good), good, {})).toContain(
       "clock"
     );
@@ -235,5 +236,31 @@ describe("badges", () => {
   it("has unique ids and a hint for every badge", () => {
     expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);
     for (const b of BADGES) expect(b.hint.length).toBeGreaterThan(5);
+  });
+});
+
+describe("Timed Mode ranks and stats", () => {
+  it("ranks Timed Mode by how far you got", () => {
+    expect(rankFor("timed", 50, 50).title).toBe("Cyber Legend");
+    expect(rankFor("timed", 30, 50).title).toBe("Phish Hunter");
+    expect(rankFor("timed", 29, 50).title).toBe("Scam Spotter");
+    expect(rankFor("timed", 15, 50).title).toBe("Scam Spotter");
+    expect(rankFor("timed", 14, 50).title).toBe("Easy Catch");
+    expect(rankFor("timed", 0, 50).title).toBe("Easy Catch");
+  });
+
+  it("keeps the normal ranks for the other modes", () => {
+    expect(rankFor("classic", 9, 10).title).toBe("Cyber Legend");
+    expect(rankFor("classic", 4, 10).title).toBe("Scam Spotter");
+    expect(rankFor("hunt", 1, 5).title).toBe("Easy Catch");
+  });
+
+  it("counts only the questions actually answered when a run ends early", () => {
+    const early = { mode: "timed", score: 7, total: 50, answered: 8, date: "2026-11-12" };
+    const stats = updateStats(emptyStats(), early);
+    expect(stats.correct).toBe(7);
+    expect(stats.answered).toBe(8);
+    const normal = updateStats(emptyStats(), { mode: "classic", score: 6, total: 10, date: "2026-11-12" });
+    expect(normal.answered).toBe(10);
   });
 });

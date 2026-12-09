@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { scenarios } from "./logic.js";
 import App from "./App.jsx";
 
 const PHISH = /^phish: it's a scam/i;
@@ -302,5 +303,89 @@ describe("animations setting", () => {
     await toCaseScreen(user);
     expect(screen.queryByText(/animations turned off/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /play full animations/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("Timed Mode is sudden death", () => {
+  // Finds which scenario is on screen, so a test can answer right or wrong on purpose
+  function onScreen() {
+    const el = document.querySelector(".mail-body") || document.querySelector(".bubble");
+    return scenarios.find((s) => el.textContent.includes(s.body));
+  }
+
+  async function answer(user, shouldBeRight) {
+    const phishIsRight = onScreen().answer === "phish";
+    const pickPhish = phishIsRight === shouldBeRight;
+    await user.click(
+      screen.getByRole("button", {
+        name: pickPhish ? /^phish: it's a scam/i : /^legit: it's safe/i,
+      })
+    );
+  }
+
+  async function startTimed(user) {
+    await openMenu(user);
+    await user.click(screen.getByRole("button", { name: /timed mode/i }));
+  }
+
+  it("says so on the menu and on the question screen", async () => {
+    const user = userEvent.setup();
+    await openMenu(user);
+    expect(screen.getByText(/one wrong answer or a timeout ends the run/i)).toBeInTheDocument();
+    expect(screen.getByText(/up to 50 questions/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /timed mode/i }));
+    expect(screen.getByText(/sudden death/i)).toBeInTheDocument();
+  });
+
+  it("ends the run at the first wrong answer", async () => {
+    const user = userEvent.setup();
+    await startTimed(user);
+    await answer(user, false);
+    expect(screen.getByText(/game over\. one mistake ends a timed run/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^next$/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^see results$/i }));
+    expect(screen.getByText(/game over on question 1/i)).toBeInTheDocument();
+    expect(screen.getByText(/survived 0 of 50 questions/i)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("pol-stats")).answered).toBe(1);
+  });
+
+  it("keeps going while answers are right, then stops at the first mistake", async () => {
+    const user = userEvent.setup();
+    await startTimed(user);
+    for (let i = 0; i < 3; i++) {
+      await answer(user, true);
+      await user.click(screen.getByRole("button", { name: /^next$/i }));
+    }
+    expect(screen.getByText(/question 4 of 50/i)).toBeInTheDocument();
+    await answer(user, false);
+    await user.click(screen.getByRole("button", { name: /^see results$/i }));
+    expect(screen.getByText(/game over on question 4/i)).toBeInTheDocument();
+    expect(screen.getByText(/survived 3 of 50 questions/i)).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("pol-stats")).correct).toBe(3);
+    expect(JSON.parse(localStorage.getItem("pol-stats")).answered).toBe(4);
+  });
+
+  it("wins only by surviving all 50 questions", async () => {
+    const user = userEvent.setup();
+    await startTimed(user);
+    for (let i = 0; i < 49; i++) {
+      await answer(user, true);
+      await user.click(screen.getByRole("button", { name: /^next$/i }));
+    }
+    await answer(user, true);
+    await user.click(screen.getByRole("button", { name: /^see results$/i }));
+    expect(screen.getByText(/perfect score/i)).toBeInTheDocument();
+    expect(screen.queryByText(/game over on question/i)).not.toBeInTheDocument();
+    // starter case + 1 base + 5 for 50 survived + 1 for a perfect run
+    expect(JSON.parse(localStorage.getItem("pol-rewards")).cases).toBe(8);
+  }, 40000);
+
+  it("pays one case for an early end", async () => {
+    const user = userEvent.setup();
+    await startTimed(user);
+    await answer(user, false);
+    await user.click(screen.getByRole("button", { name: /^see results$/i }));
+    expect(JSON.parse(localStorage.getItem("pol-rewards")).cases).toBe(2);
   });
 });

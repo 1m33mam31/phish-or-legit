@@ -454,9 +454,10 @@ export function isOwned(rewards, item) {
 }
 
 // ---------- earning cases ----------
-// One case per round, three for the long Timed Mode run, plus one for a perfect score.
+// One case per round, plus one for a perfect score.
+// Timed Mode is sudden death, so it pays one extra case for every 10 questions survived.
 export function casesForRound({ mode, score, total }) {
-  const base = mode === "timed" ? 3 : 1;
+  const base = mode === "timed" ? 1 + Math.floor(score / 10) : 1;
   return base + (score === total ? 1 : 0);
 }
 

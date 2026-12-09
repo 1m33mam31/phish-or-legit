@@ -14,7 +14,7 @@ import {
   save,
   buildDeck,
   parseSender,
-  getRank,
+  rankFor,
   getTips,
   BADGES,
   emptyStats,
@@ -999,7 +999,7 @@ function Menu({
     { key: "classic", blurb: "Ten random messages. Play as often as you like." },
     {
       key: "timed",
-      blurb: "All 50 messages against the clock. Finish them all to win.",
+      blurb: "Sudden death. One wrong answer or a timeout ends the run. Survive all 50 to win.",
     },
     { key: "hunt", blurb: "It's a scam. Pick the real warning sign." },
   ];
@@ -1079,7 +1079,10 @@ function Menu({
               <span className="tile-name">{m.label}</span>
               <span className="tile-blurb">{blurb}</span>
               <span className="tile-meta">
-                <span>{m.size} questions</span>
+                <span>
+                  {key === "timed" ? "Up to " : ""}
+                  {m.size} questions
+                </span>
                 <span>{m.time}</span>
               </span>
             </button>
@@ -1227,7 +1230,9 @@ export default function App() {
   function finish() {
     const total = deck.length;
     setFinished(true);
-    setCelebrate(mode === "timed" || score >= Math.ceil(total * 0.8));
+    setCelebrate(
+      mode === "timed" ? score === total : score >= Math.ceil(total * 0.8)
+    );
     if (mode === "daily") {
       const result = { date: todayKey(), score };
       save("pol-daily", result);
@@ -1235,7 +1240,14 @@ export default function App() {
     }
 
     // running totals and badges
-    const round = { mode, score, total, bestStreak, date: todayKey() };
+    const round = {
+      mode,
+      score,
+      total,
+      bestStreak,
+      date: todayKey(),
+      answered: index + 1, // a Timed run can end early
+    };
     const nextStats = updateStats(stats, round);
     const fresh = evaluateBadges(nextStats, round, badges);
     setStats(nextStats);
@@ -1262,7 +1274,9 @@ export default function App() {
   }
 
   function next() {
-    if (index + 1 >= deck.length) {
+    // Timed Mode is sudden death: the first mistake ends the run
+    const failed = mode === "timed" && results[results.length - 1] === false;
+    if (index + 1 >= deck.length || failed) {
       finish();
     } else {
       setIndex(index + 1);
@@ -1336,7 +1350,7 @@ export default function App() {
   // ---------- Results ----------
   if (finished) {
     const total = deck.length;
-    const rank = getRank(score, total);
+    const rank = rankFor(mode, score, total);
     const label = MODES[mode].label;
     const shareText =
       mode === "daily"
@@ -1353,9 +1367,11 @@ export default function App() {
       ? "Perfect score"
       : mode === "daily"
         ? `Daily challenge, ${dateText}`
-        : mode !== "hunt"
-          ? `Best streak ${bestStreak}`
-          : "";
+        : mode === "timed"
+          ? `Survived ${score} questions`
+          : mode !== "hunt"
+            ? `Best streak ${bestStreak}`
+            : "";
 
     return (
       <main className="screen narrow">
@@ -1372,17 +1388,14 @@ export default function App() {
         {celebrate && <Confetti />}
         <div className={`results pop ${celebrate ? "perfect" : ""}`}>
           {celebrate && (
-            <p className="tag">
-              {score === total
-                ? "Perfect score"
-                : mode === "timed"
-                  ? `All ${total} finished`
-                  : "Great round"}
-            </p>
+            <p className="tag">{score === total ? "Perfect score" : "Great round"}</p>
+          )}
+          {mode === "timed" && score < total && (
+            <p className="tag over">Game over on question {index + 1}</p>
           )}
           <div className="rank-emoji">
             <Buddy
-              mood={moodForScore(score, total)}
+              mood={moodForScore(score, total, mode)}
               equipped={rewards.equipped}
               size={92}
               label="Your mascot"
@@ -1396,7 +1409,13 @@ export default function App() {
             <CountUp value={score} />
             <span>/ {total}</span>
           </div>
-          {mode !== "hunt" && <p className="results-sub">Best streak: {bestStreak}</p>}
+          {mode !== "hunt" && (
+            <p className="results-sub">
+              {mode === "timed"
+                ? `Survived ${score} of ${total} questions`
+                : `Best streak: ${bestStreak}`}
+            </p>
+          )}
           {mode === "daily" && (
             <p className="results-sub">Come back tomorrow for a new set.</p>
           )}
@@ -1419,7 +1438,7 @@ export default function App() {
             sub={sub}
             perfect={perfect}
             shareText={shareText}
-            mood={moodForScore(score, total)}
+            mood={moodForScore(score, total, mode)}
             equipped={rewards.equipped}
           />
           <div className="results-actions">
@@ -1500,6 +1519,7 @@ export default function App() {
               {streak}
             </span>
           )}
+          {mode === "timed" && <span className="lives">Sudden death</span>}
         </span>
       </div>
 
@@ -1610,6 +1630,11 @@ export default function App() {
               ? "Here is the full picture."
               : `This was ${current.answer === "phish" ? "a phish." : "legit."}`}
           </h3>
+          {mode === "timed" && !correct && (
+            <p className="gameover-note">
+              Game over. One mistake ends a Timed run.
+            </p>
+          )}
           <p>{current.explanation}</p>
           <p className="label">
             {current.answer === "phish" ? "Red flags" : "Safe signs"}
@@ -1659,7 +1684,9 @@ export default function App() {
           )}
 
           <button className="cta" onClick={next}>
-            {index + 1 >= deck.length ? "See results" : "Next"}
+            {index + 1 >= deck.length || (mode === "timed" && !correct)
+              ? "See results"
+              : "Next"}
           </button>
         </div>
       )}

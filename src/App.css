@@ -1926,3 +1926,23 @@ body::before {
   height: 6px;
   border-radius: 2px;
 }
+
+/* ---------- Timed Mode is sudden death ---------- */
+.meta-stats .lives {
+  color: var(--red);
+  background: rgba(255, 93, 79, 0.14);
+}
+.feedback .gameover-note {
+  margin: 0 0 0.7rem;
+  padding: 0.45rem 0.8rem;
+  color: #ffb4ab;
+  font-weight: 700;
+  background: rgba(255, 93, 79, 0.14);
+  border: 1px solid rgba(255, 93, 79, 0.45);
+  border-radius: 10px;
+}
+.results .tag.over {
+  color: #ffd2cd;
+  background: rgba(255, 93, 79, 0.25);
+  border: 1px solid rgba(255, 93, 79, 0.6);
+}
